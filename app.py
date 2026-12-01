@@ -98,19 +98,6 @@ body:has([data-testid="stTabs"] [role="tab"]:nth-child(7)[aria-selected="true"])
 </style>''',unsafe_allow_html=True)
 st.title('🌿 ACTIVIDAD CACAO | DEVIDA')
 st.caption('Oficina Zonal Tingo María · NOVIEMBRE 2026 · JOEL F. GONZALES R.')
-@st.cache_data
-def load(file_version):
- return pd.read_csv('indicadores_hoja1_agrupados.csv',encoding='utf-8-sig').fillna(0)
-# La fecha de modificación invalida la caché cuando se reemplaza el CSV en GitHub.
-d=load(Path('indicadores_hoja1_agrupados.csv').stat().st_mtime_ns)
-st.sidebar.header('FILTROS')
-# Opciones dependientes: cada selección limita las siguientes listas.
-filter_fields=[('ambito','Ámbito','Todos'),('comunidad','Comunidad','Todas'),('supervisor','Supervisor','Todos'),('extensionista','Extensionista','Todos'),('tecnico','Técnico','Todos')]
-if 'especialista_poscosecha' in d.columns:
- filter_fields.append(('especialista_poscosecha','Especialista poscosecha','Todos'))
-
-# Acceso privado al buscador: contraseña en Streamlit Secrets.
-# El Excel se lee desde un repositorio privado solo tras autenticación.
 import hmac
 import unicodedata
 import urllib.request
@@ -128,6 +115,42 @@ def cargar_base_privada(repo, archivo, token):
  with urllib.request.urlopen(req,timeout=25) as respuesta:
   contenido=respuesta.read()
  return pd.read_excel(BytesIO(contenido),sheet_name=0)
+
+
+# Indicadores derivados exclusivamente de Hoja 1, sin publicar filas individuales.
+MAPA_INDICADORES = {'atp': 33, 'poda_mantenimiento': 41, 'mip_prod': 39, 'aplic_biofert': 43, 'abonamiento': 35, 'crecimiento': 19, 'produccion_ha': 20, 'poda_formacion': 36, 'mip_crec': 37, 'abon_fructificacion': 40, 'abon_boton': 42, 'abon_floracion': 44, 'mant_biofermentos': 46, 'compost_producido_kg': 49, 'biofermentos_producidos_l': 47, 'biofertilizantes_aplicados_l': 48, 'acodos': 67, 'humato_l': 72, 'sulfopotasico_l': 73, 'cobre_quelatado_l': 74, 'fosfito_potasio_l': 75, 'foliar_cbz_l': 76, 'foliar_pk_l': 77, 'foliar_completo_l': 78, 'dolomita': 65, 'cal_agricola': 66, 'asist_poscosecha': 59, 'modulos_poscosecha': 60, 'analisis_granos': 64, 'estimado': 61, 'reporte': 62, 'escoba': 82, 'carmenta': 84, 'moniliasis': 81, 'chinche': 85, 'pudricion': 83, 'sanos': 79, 'enfermos': 80, 'ctg': 32, 'eca': 28, 'parcela': 29, 'modulos': 30, 'dias': 31, 'hectareas': 21, 'comite_fitosanitario': 26, 'reuniones_actas': 25, 'metodologias_documento': 27, 'crecimiento_base': 19, 'produccion_base': 20}
+
+def agrupar_indicadores(base):
+ if base.shape[1] != 87 or 'PARTICIPANTE' not in base.columns or base.columns[62] != 'c). Elaboración de Reporte de Producción 2026':
+  raise ValueError('Estructura de Hoja 1 incompatible')
+ base=base.loc[base['PARTICIPANTE'].notna() & base['PARTICIPANTE'].astype(str).str.strip().ne('')].copy()
+ if base.empty: raise ValueError('Base sin participantes')
+ campos={'ambito':2,'comunidad':11,'supervisor':3,'extensionista':6,'tecnico':7}
+ datos=pd.DataFrame({k:base.iloc[:,i].fillna('').astype(str).str.strip() for k,i in campos.items()})
+ datos['participantes']=1
+ agg={'participantes':'sum'}
+ for k,i in MAPA_INDICADORES.items():
+  v=pd.to_numeric(base.iloc[:,i],errors='coerce')
+  for suf,serie,op in [('_sum',v,'sum'),('_count',v.notna().astype(int),'sum'),('_min',v,'min')]:
+   datos[k+suf]=serie; agg[k+suf]=op
+  if k in ('parcela','modulos','dias'):
+   datos[k+'_nonempty']=(v>0).astype(int); agg[k+'_nonempty']='sum'
+   datos[k+'_nonempty_sum']=datos[k+'_nonempty']; agg[k+'_nonempty_sum']='sum'
+ return datos.groupby(list(campos),dropna=False,sort=False).agg(agg).reset_index().fillna(0)
+
+@st.cache_data(ttl=300,show_spinner=False)
+def cargar_indicadores_privados(repo,archivo,token):
+ return agrupar_indicadores(cargar_base_privada(repo,archivo,token))
+
+st.sidebar.header('FILTROS')
+if st.sidebar.button('Actualizar datos web',key='actualizar_datos_web'):
+ cargar_base_privada.clear(); cargar_indicadores_privados.clear()
+try:
+ d=cargar_indicadores_privados(str(st.secrets['GITHUB_REPO']),str(st.secrets['GITHUB_FILE']),str(st.secrets['GITHUB_TOKEN']))
+except Exception:
+ st.error('No se pudo actualizar desde el Excel privado. Verifique la conexión y estructura de Hoja 1.')
+ st.stop()
+filter_fields=[('ambito','Ámbito','Todos'),('comunidad','Comunidad','Todas'),('supervisor','Supervisor','Todos'),('extensionista','Extensionista','Todos'),('tecnico','Técnico','Todos')]
 
 def normalizar_nombre(s):
  return ''.join(c for c in unicodedata.normalize('NFKD',str(s).upper()) if not unicodedata.combining(c)).strip()
