@@ -97,7 +97,7 @@ body:has([data-testid="stTabs"] [role="tab"]:nth-child(7)[aria-selected="true"])
 
 </style>''',unsafe_allow_html=True)
 st.title('🌿 ACTIVIDAD CACAO | DEVIDA')
-st.caption('Oficina Zonal Tingo María · OCTUBRE 2026 · JOEL GONZALES R.')
+st.caption('Oficina Zonal Tingo María · NOVIEMBRE 2026 · JOEL F. GONZALES R.')
 @st.cache_data
 def load(file_version):
  return pd.read_csv('indicadores_hoja1_agrupados.csv',encoding='utf-8-sig').fillna(0)
