@@ -104,7 +104,7 @@ import urllib.request
 from io import BytesIO
 
 @st.cache_data(ttl=300, show_spinner=False)
-def cargar_base_privada(repo, archivo, token):
+def descargar_excel(repo, archivo, token):
  url=f"https://api.github.com/repos/{repo}/contents/{archivo}"
  req=urllib.request.Request(url,headers={
   'Authorization':f'Bearer {token}',
@@ -114,7 +114,20 @@ def cargar_base_privada(repo, archivo, token):
  })
  with urllib.request.urlopen(req,timeout=25) as respuesta:
   contenido=respuesta.read()
- return pd.read_excel(BytesIO(contenido),sheet_name=0)
+ return contenido
+
+@st.cache_data(ttl=300, show_spinner=False)
+def cargar_base_privada(repo, archivo, token):
+ return pd.read_excel(BytesIO(descargar_excel(repo,archivo,token)),sheet_name=0)
+
+def leer_metas(contenido):
+ try:
+  tabla=pd.read_excel(BytesIO(contenido),sheet_name="METAS",dtype={"CODIGO":str})
+  if tabla["CODIGO"].duplicated().any(): return {}
+  valores=pd.to_numeric(tabla["META_ANUAL"],errors="coerce")
+  return {str(c).strip():float(v) for c,v in zip(tabla["CODIGO"],valores) if pd.notna(v) and 0<v<float("inf")}
+ except (ValueError,KeyError):
+  return {}
 
 
 # Indicadores derivados exclusivamente de Hoja 1, sin publicar filas individuales.
@@ -144,12 +157,13 @@ def cargar_indicadores_privados(repo,archivo,token):
 
 st.sidebar.header('FILTROS')
 if st.sidebar.button('Actualizar datos web',key='actualizar_datos_web'):
- cargar_base_privada.clear(); cargar_indicadores_privados.clear()
+ descargar_excel.clear(); cargar_base_privada.clear(); cargar_indicadores_privados.clear()
 try:
  d=cargar_indicadores_privados(str(st.secrets['GITHUB_REPO']),str(st.secrets['GITHUB_FILE']),str(st.secrets['GITHUB_TOKEN']))
 except Exception:
  st.error('No se pudo actualizar desde el Excel privado. Verifique la conexión y estructura de Hoja 1.')
  st.stop()
+metas=leer_metas(descargar_excel(str(st.secrets["GITHUB_REPO"]),str(st.secrets["GITHUB_FILE"]),str(st.secrets["GITHUB_TOKEN"])))
 filter_fields=[('ambito','Ámbito','Todos'),('comunidad','Comunidad','Todas'),('supervisor','Supervisor','Todos'),('extensionista','Extensionista','Todos'),('tecnico','Técnico','Todos')]
 
 def normalizar_nombre(s):
@@ -369,7 +383,7 @@ def unique_field_days():
  active=d.loc[pd.to_numeric(d['dias_sum'],errors='coerce').fillna(0)>0,'extensionista']
  return int(active[active.astype(str).str.strip().ne('')].nunique())
 
-def gauge(label,k,color,mode='sum',dec=0,advance=False,base=None,official_target=None):
+def gauge(label,k,color,mode='sum',dec=0,advance=False,base=None,official_target=None,annual_target=None):
  # Arco decorativo: no se interpreta como avance de una meta.
  v=total(k) if mode=='sum' else (avg(k)*100 if avg(k) is not None else None) if mode=='pct' else avg(k) if mode=='avg' else minimum(k) if mode=='min' else count(k)
  number=display(v,dec)+(' %' if mode=='pct' and v is not None else '')
@@ -382,18 +396,25 @@ def gauge(label,k,color,mode='sum',dec=0,advance=False,base=None,official_target
   denominator=total(base) if advance and base else total('hectareas') if advance else 0
   pct=(v/denominator*100) if advance and denominator>0 and v is not None else None
   badge=(f"<span class='devida-avance' title='Avance sobre {denominator:,.2f} ha asignadas'>{pct:,.1f} %</span>" if pct is not None else "<span class='devida-avance'>Sin base</span>" if advance else "")
+ arc="M 44 133 A 131 131 0 0 1 175 2"
+ arc_extra=""
+ if annual_target is not None:
+  pct=v/annual_target*100
+  arc="M 44 133 A 131 131 0 0 1 306 133"
+  arc_extra=f"pathLength='100' stroke-dasharray='{min(100,max(0,pct))} 100'"
+  badge=f"<span class='devida-avance'>{pct:,.2f} %</span><span style='font:12px Arial;color:#50677c;position:absolute;bottom:5px'>Meta anual: {annual_target:,.0f}</span>"
  # El valor queda centrado y completamente visible, incluso con miles.
  st.markdown(f"""<div class='devida-gauge-card' style='--gauge-color:{color};--gauge-pale:{pale_hex(color)}'>
    <div class='devida-gauge-title'>{escape(label.upper())}</div>
    <div class='devida-gauge-icon' aria-hidden='true'>{icon_for(label)}</div>
    <svg viewBox='0 0 350 160' role='img' aria-label='{escape(label)}: {escape(number)}'>
      <path d='M 44 133 A 131 131 0 0 1 306 133' fill='none' stroke='#e6ebef' stroke-width='23'/>
-     <path d='M 44 133 A 131 131 0 0 1 175 2' fill='none' stroke='{color}' stroke-width='23'/>
+     <path d='{arc}' fill='none' stroke='{color}' stroke-width='23' {arc_extra}/>
      <text x='175' y='119' text-anchor='middle' font-family='Arial,sans-serif' font-size='{26 if len(number)>10 else 32}' font-weight='800' fill='#d71932'>{escape(number)}</text>
    </svg>
    {badge}
   </div>""",unsafe_allow_html=True)
-def gauge_grid(items,cols=3,advance=False,stage_bases=False):
+def gauge_grid(items,cols=3,advance=False,stage_bases=False,annual_targets=None):
  for start in range(0,len(items),cols):
   row=items[start:start+cols]
   if len(row)==cols:
@@ -407,7 +428,7 @@ def gauge_grid(items,cols=3,advance=False,stage_bases=False):
    slots=st.columns(len(row),gap='small')
   for col,(label,key,color,mode,dec) in zip(slots,row):
    with col:
-    gauge(label,key,color,mode,dec,advance=advance,base=('crecimiento_base' if key in ('abonamiento','poda_formacion','mip_crec') else 'produccion_base') if stage_bases else None)
+    gauge(label,key,color,mode,dec,advance=advance,base=('crecimiento_base' if key in ('abonamiento','poda_formacion','mip_crec') else 'produccion_base') if stage_bases else None,annual_target=(annual_targets or {}).get(key))
 T=st.tabs(['RESUMEN','CAPACITACIÓN','ATP','ABONOS ORG.','FOLIARES','POSCOSECHA','% FRUTOS'])
 with T[0]:
  st.subheader('Resumen ejecutivo de la actividad cacao')
@@ -479,7 +500,8 @@ with T[3]:
   ('Producción compost (kg)','compost_producido_kg','#75371e','sum',0),
   ('Producción biofermentos (L)','biofermentos_producidos_l','#f2ef00','sum',0),
   ('Aplicación biofertilizantes (L)','biofertilizantes_aplicados_l','#fa0022','sum',0)
- ],cols=2)
+ ],cols=2,annual_targets={k:metas.get(c) for k,c in {'mant_biofermentos':'2.1.2.5.1','biofermentos_producidos_l':'2.1.2.5.2','biofertilizantes_aplicados_l':'2.1.2.5.3','compost_producido_kg':'2.1.2.5.5'}.items()} if registro is None and all(st.session_state.get('filtro_'+f,default)==default for f,_,default in filter_fields) else {})
+ st.caption('Cumplimiento respecto a la meta anual zonal; porcentajes disponibles sin filtros específicos.' if metas else 'Metas anuales no disponibles en el Excel.')
 with T[4]:
  st.subheader('Asistencia técnica: otras actividades')
  gauge_grid([
