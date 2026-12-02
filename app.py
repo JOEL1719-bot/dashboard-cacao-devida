@@ -429,7 +429,7 @@ def gauge_grid(items,cols=3,advance=False,stage_bases=False,annual_targets=None)
   for col,(label,key,color,mode,dec) in zip(slots,row):
    with col:
     gauge(label,key,color,mode,dec,advance=advance,base=('crecimiento_base' if key in ('abonamiento','poda_formacion','mip_crec') else 'produccion_base') if stage_bases else None,annual_target=(annual_targets or {}).get(key))
-T=st.tabs(['RESUMEN','CAPACITACIÓN','ATP','ABONOS ORG.','FOLIARES','POSCOSECHA','% FRUTOS'])
+T=st.tabs(['RESUMEN','CAPACITACIÓN','ATP','ABONOS ORG.','FOLIARES','POSCOSECHA','% PLAGAS'])
 with T[0]:
  st.subheader('Resumen ejecutivo de la actividad cacao')
  with st.container(key='resumen_compacto'):
