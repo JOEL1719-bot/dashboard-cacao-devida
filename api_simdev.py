@@ -9,7 +9,17 @@ HEADERS = ['N°', 'ALMACEN', 'AMBITO', 'SUPERVISOR', 'ESPECIALISTA POSCOSECHA', 
 lock = threading.Lock()
 cache = {}
 def convert(raw):
-    base = pd.read_excel(BytesIO(raw), sheet_name=0)
+    with pd.ExcelFile(BytesIO(raw)) as book:
+        base = pd.read_excel(book, sheet_name=0)
+        metas = {}
+        if 'METAS' in book.sheet_names:
+            tabla = pd.read_excel(book, sheet_name='METAS', dtype={'CODIGO':str})
+            claves = {'2.1.2.5.1':'mant_biofermentos', '2.1.2.5.2':'biofermentos_producidos_l', '2.1.2.5.3':'biofertilizantes_aplicados_l', '2.1.2.5.5':'compost_producido_kg'}
+            if {'CODIGO','META_ANUAL'}.issubset(tabla.columns):
+                for codigo, valor in zip(tabla['CODIGO'], pd.to_numeric(tabla['META_ANUAL'], errors='coerce')):
+                    clave = claves.get(str(codigo).strip())
+                    if clave and pd.notna(valor) and 0 < valor < float('inf'):
+                        metas[clave] = float(valor)
     if list(base.columns) != HEADERS: raise ValueError('Estructura incompatible')
     base = base.loc[base.PARTICIPANTE.notna() & base.PARTICIPANTE.astype(str).str.strip().ne('')].copy()
     if base.empty: raise ValueError('Base vacia')
@@ -27,7 +37,7 @@ def convert(raw):
     public=d.groupby(list(fields),dropna=False,sort=False).agg(agg).reset_index().fillna(0)
     d['nombre']=base.PARTICIPANTE.astype(str).str.strip()
     period=os.environ.get('SIMDEV_PERIODO','NOVIEMBRE 2026')
-    def encode(frame): return json.dumps({'periodo':period,'rows':json.loads(frame.fillna(0).to_json(orient='records',force_ascii=False))},ensure_ascii=False,allow_nan=False).encode()
+    def encode(frame): return json.dumps({'periodo':period,'metas':metas,'rows':json.loads(frame.fillna(0).to_json(orient='records',force_ascii=False))},ensure_ascii=False,allow_nan=False).encode()
     return encode(public),encode(d)
 def fetch():
     with lock:
