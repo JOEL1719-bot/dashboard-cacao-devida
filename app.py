@@ -190,11 +190,10 @@ if st.query_params.get('offline_auto') == '1':
     mm={int(x['actividad_id']):float(x['meta']) for x in r['metas'] if x.get('meta') is not None}
     return paquete(bb,MAPA_INDICADORES,gg,r,anio,m,mm)
    bundle=paquete_anual(anio,obtener)
-  import base64, gzip
-  encoded=base64.b64encode(gzip.compress(bundle)).decode('ascii')
-  chunks=[encoded[i:i+131072] for i in range(0,len(encoded),131072)]
-  st.markdown('<div id="simdev-transfer" data-count="'+str(len(chunks))+'" style="display:none">'+''.join('<span>'+c+'</span>' for c in chunks)+'</div>',unsafe_allow_html=True)
-  st.info('Base preparada. Guardando automáticamente en SIMDEV DIGITAL...')
+  import gzip
+  comprimido=gzip.compress(bundle,compresslevel=6)
+  st.download_button('Transferir base anual',comprimido,file_name=f'SIMDEV_{anio}_anual.json.gz',mime='application/gzip',key='transferir_anual',on_click='ignore')
+  st.info(f'Base preparada: {len(comprimido)/1024/1024:.2f} MB comprimidos. Esperando recepción automática de SIMDEV DIGITAL.')
  except Exception:
   st.error('No se pudo preparar el año completo. Intente nuevamente.')
  st.stop()
