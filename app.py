@@ -267,7 +267,7 @@ if registro is not None:
    'reporte':62,'escoba':82,'carmenta':84,'moniliasis':81,
    'chinche':85,'pudricion':83,'sanos':79,'enfermos':80,
    'ctg':32,'eca':28,'parcela':29,'modulos':30,'dias':31,
-   'hectareas':24,'comite_fitosanitario':26,'reuniones_actas':25,
+   'hectareas':21,'crecimiento_base':19,'produccion_base':20,'comite_fitosanitario':26,'reuniones_actas':25,
    'metodologias_documento':27,
   }
   fila={c:0 for c in d.columns}
@@ -442,7 +442,7 @@ with T[0]:
  # Resumen compacto: valores reales del filtro, sin gráficos gigantes.
  c1,c2=st.columns(2,gap='small')
  with c1:compact_card('👨‍👩‍👧‍👦 Participantes por ámbito',int(d['participantes'].sum()),'#0877c9','Total de participantes del filtro')
- with c2:compact_card('🌱 Hectáreas por ámbito',total('hectareas'),'#16a34a','Superficie asistida del filtro (ha)',2)
+ with c2:compact_card('🌱 Hectáreas por ámbito',total('hectareas'),'#16a34a','Superficie asignada del filtro (ha)',2)
  # SIMDEV_P512_COMUNALES
  st.subheader('Gestión y organización comunitaria')
  if 'comunales' not in respuesta:
