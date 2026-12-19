@@ -132,7 +132,7 @@ from simdev_digital_adaptador import adaptar, METAS
 MESES=['Acumulado anual','Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre']
 st.sidebar.header('FILTROS')
 f_anio,f_periodo=st.columns(2,gap='small')
-anio=f_anio.selectbox('AÑO',[2026,2027])
+anio=f_anio.selectbox('AÑO',[2026,2027],index=1 if st.query_params.get('offline_year')=='2027' else 0)
 periodo=f_periodo.selectbox('PERIODO',MESES)
 mes=MESES.index(periodo) or None
 st.caption(f'Oficina Zonal Tingo María · {periodo.upper()} {anio} · JOEL F. GONZALES R.')
@@ -173,6 +173,27 @@ if not (os.environ.get('SIMDEV_PRUEBA_LOCAL') == '1' or os.environ.get('SIMDEV_P
  st.stop()
 if st.sidebar.button('Actualizar datos web',key='actualizar_datos_web'):
  cargar_datos.clear()
+# La aplicación Android solicita el paquete anual mediante un parámetro público.
+if st.query_params.get('offline_auto') == '1':
+ from simdev_offline import paquete, paquete_anual
+ try:
+  with st.spinner('Preparando padrón y periodos del año completo...'):
+   def obtener(m):
+    try:
+     r=cargar_datos(anio,m,str(os.environ['SIMDEV_DIGITAL_KEY']),str(os.environ.get('SIMDEV_API_URL','http://127.0.0.1:8001')))
+    except RuntimeError as exc:
+     if m is None or str(exc)!='Consulta SIMDEV no disponible (HTTP 404)': raise
+     r={'padron':[],'valores':[],'metas':[],'comunales':[],'escala_porcentaje':100}
+
+    bb=adaptar(r['padron'],r['valores'],ENCABEZADOS,r['escala_porcentaje'])
+    gg=agrupar_indicadores(bb) if not bb.empty else pd.DataFrame()
+    mm={int(x['actividad_id']):float(x['meta']) for x in r['metas'] if x.get('meta') is not None}
+    return paquete(bb,MAPA_INDICADORES,gg,r,anio,m,mm)
+   bundle=paquete_anual(anio,obtener)
+  st.download_button('GUARDAR BASE ANUAL AUTOMÁTICA',bundle,file_name=f'SIMDEV_ANUAL_{anio}.json',mime='application/json',key='auto_bundle')
+ except Exception:
+  st.error('No se pudo preparar el año completo. Intente nuevamente.')
+ st.stop()
 try:
  respuesta=cargar_datos(anio,mes,str(os.environ['SIMDEV_DIGITAL_KEY']),str(os.environ.get('SIMDEV_API_URL','http://127.0.0.1:8001')))
  base=adaptar(respuesta['padron'],respuesta['valores'],ENCABEZADOS,respuesta['escala_porcentaje'])
