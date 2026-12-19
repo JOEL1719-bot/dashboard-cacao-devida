@@ -1,3 +1,4 @@
+import os
 import streamlit as st
 import pandas as pd
 import plotly.express as px
@@ -95,40 +96,55 @@ body:has([data-testid="stTabs"] [role="tab"]:nth-child(7)[aria-selected="true"])
 [data-testid="stTabs"] [role="tablist"] { background:rgba(255,255,255,.84); border-radius:12px; padding:3px 8px; }
 @media(max-width:800px){[data-testid="stTabs"] [role="tabpanel"]{padding:10px 7px 16px;background:rgba(255,255,255,.83)}.stApp{background-position:center!important}}
 
+
+/* SIMDEV_P510_VISUAL */
+.compact-kpi-note{display:none!important}
+.compact-kpi{min-height:96px;padding:10px;margin:3px 0 6px}
+.devida-gauge-card{margin-bottom:4px}
+@media(max-width:800px){
+ [data-testid="stMain"] [data-testid="stHorizontalBlock"]{flex-wrap:wrap!important;gap:8px!important;align-items:stretch!important}
+ [data-testid="stMain"] [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]{flex:1 1 calc(50% - 8px)!important;width:calc(50% - 8px)!important;min-width:0!important;max-width:100%!important}
+ [data-testid="stMain"] [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:only-child{flex-basis:100%!important}
+ [data-testid="stMain"] [data-testid="stMetric"],.st-key-resumen_compacto [data-testid="stMetric"]{min-height:76px!important;padding:8px!important;border-radius:12px}
+ [data-testid="stMain"] [data-testid="stMetricLabel"] p{font-size:11px!important;white-space:normal!important;overflow-wrap:anywhere}
+ [data-testid="stMain"] [data-testid="stMetricValue"],.st-key-resumen_compacto [data-testid="stMetricValue"]{font-size:22px!important}
+ .devida-gauge-card{height:152px;padding:5px 4px;border-radius:12px;justify-content:flex-start;gap:2px}
+ .devida-gauge-title{font-size:10px;min-height:34px;padding:4px 3px;width:100%;overflow-wrap:anywhere}
+ .devida-gauge-card svg{height:78px;width:100%;max-width:100%}
+ .devida-gauge-icon{font-size:17px;top:48px;left:10%}
+ .devida-avance,.devida-avance-cap{font-size:11px;padding:2px 4px;bottom:19px;right:5px}
+ .compact-kpi-title{font-size:10px;padding:5px;overflow-wrap:anywhere}
+ .compact-kpi-value{font-size:23px!important}
+ .cap-target-card{min-height:88px;padding:8px;border-radius:12px;margin-bottom:4px}
+ .cap-target-title{font-size:11px;margin-bottom:5px}
+ .cap-target-row{gap:3px;flex-wrap:wrap}
+ .cap-target-value{font-size:23px}.cap-target-pct{font-size:11px;padding:3px}
+ [data-testid="stMain"] h1{font-size:1.45rem!important}
+ [data-testid="stMain"] h2,[data-testid="stMain"] h3{font-size:1.05rem!important}
+}
 </style>''',unsafe_allow_html=True)
 st.title('🌿 ACTIVIDAD CACAO | DEVIDA')
-st.caption('Oficina Zonal Tingo María · NOVIEMBRE 2026 · JOEL F. GONZALES R.')
 import hmac
 import unicodedata
-import urllib.request
-from io import BytesIO
+from simdev_digital_cliente import consultar
+from simdev_digital_adaptador import adaptar, METAS
 
-@st.cache_data(ttl=300, show_spinner=False)
-def descargar_excel(repo, archivo, token):
- url=f"https://api.github.com/repos/{repo}/contents/{archivo}"
- req=urllib.request.Request(url,headers={
-  'Authorization':f'Bearer {token}',
-  'Accept':'application/vnd.github.raw+json',
-  'X-GitHub-Api-Version':'2022-11-28',
-  'User-Agent':'DEVIDA-Dashboard-Streamlit'
- })
- with urllib.request.urlopen(req,timeout=25) as respuesta:
-  contenido=respuesta.read()
- return contenido
+MESES=['Acumulado anual','Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre']
+st.sidebar.header('FILTROS')
+f_anio,f_periodo=st.columns(2,gap='small')
+anio=f_anio.selectbox('AÑO',[2026,2027])
+periodo=f_periodo.selectbox('PERIODO',MESES)
+mes=MESES.index(periodo) or None
+st.caption(f'Oficina Zonal Tingo María · {periodo.upper()} {anio} · JOEL F. GONZALES R.')
 
-@st.cache_data(ttl=300, show_spinner=False)
-def cargar_base_privada(repo, archivo, token):
- return pd.read_excel(BytesIO(descargar_excel(repo,archivo,token)),sheet_name=0)
+@st.cache_data(ttl=300,show_spinner=False)
+def cargar_datos(anio,mes,token,url):
+ return consultar(token,anio,mes,url=url)
 
-def leer_metas(contenido):
- try:
-  tabla=pd.read_excel(BytesIO(contenido),sheet_name="METAS",dtype={"CODIGO":str})
-  if tabla["CODIGO"].duplicated().any(): return {}
-  valores=pd.to_numeric(tabla["META_ANUAL"],errors="coerce")
-  return {str(c).strip():float(v) for c,v in zip(tabla["CODIGO"],valores) if pd.notna(v) and 0<v<float("inf")}
- except (ValueError,KeyError):
-  return {}
-
+ENCABEZADOS=[f'campo_{i}' for i in range(87)]
+ENCABEZADOS[15]='PARTICIPANTE'
+ENCABEZADOS[11]='COMUNIDAD'
+ENCABEZADOS[62]='c). Elaboración de Reporte de Producción 2026'
 
 # Indicadores derivados exclusivamente de Hoja 1, sin publicar filas individuales.
 MAPA_INDICADORES = {'atp': 33, 'poda_mantenimiento': 41, 'mip_prod': 39, 'aplic_biofert': 43, 'abonamiento': 35, 'crecimiento': 19, 'produccion_ha': 20, 'poda_formacion': 36, 'mip_crec': 37, 'abon_fructificacion': 40, 'abon_boton': 42, 'abon_floracion': 44, 'mant_biofermentos': 46, 'compost_producido_kg': 49, 'biofermentos_producidos_l': 47, 'biofertilizantes_aplicados_l': 48, 'acodos': 67, 'humato_l': 72, 'sulfopotasico_l': 73, 'cobre_quelatado_l': 74, 'fosfito_potasio_l': 75, 'foliar_cbz_l': 76, 'foliar_pk_l': 77, 'foliar_completo_l': 78, 'dolomita': 65, 'cal_agricola': 66, 'asist_poscosecha': 59, 'modulos_poscosecha': 60, 'analisis_granos': 64, 'estimado': 61, 'reporte': 62, 'escoba': 82, 'carmenta': 84, 'moniliasis': 81, 'chinche': 85, 'pudricion': 83, 'sanos': 79, 'enfermos': 80, 'ctg': 32, 'eca': 28, 'parcela': 29, 'modulos': 30, 'dias': 31, 'hectareas': 21, 'comite_fitosanitario': 26, 'reuniones_actas': 25, 'metodologias_documento': 27, 'crecimiento_base': 19, 'produccion_base': 20}
@@ -151,48 +167,36 @@ def agrupar_indicadores(base):
    datos[k+'_nonempty_sum']=datos[k+'_nonempty']; agg[k+'_nonempty_sum']='sum'
  return datos.groupby(list(campos),dropna=False,sort=False).agg(agg).reset_index().fillna(0)
 
-@st.cache_data(ttl=300,show_spinner=False)
-def cargar_indicadores_privados(repo,archivo,token):
- return agrupar_indicadores(cargar_base_privada(repo,archivo,token))
-
-st.sidebar.header('FILTROS')
-if st.sidebar.button('Actualizar datos web',key='actualizar_datos_web'):
- descargar_excel.clear(); cargar_base_privada.clear(); cargar_indicadores_privados.clear()
-try:
- d=cargar_indicadores_privados(str(st.secrets['GITHUB_REPO']),str(st.secrets['GITHUB_FILE']),str(st.secrets['GITHUB_TOKEN']))
-except Exception:
- st.error('No se pudo actualizar desde el Excel privado. Verifique la conexión y estructura de Hoja 1.')
+# Prueba local exclusivamente: la API actual aún no está validada para difusión.
+if not (os.environ.get('SIMDEV_PRUEBA_LOCAL') == '1' or os.environ.get('SIMDEV_PRODUCCION') == '1'):
+ st.error('Integración pendiente de validación. No habilitada para difusión.')
  st.stop()
-metas=leer_metas(descargar_excel(str(st.secrets["GITHUB_REPO"]),str(st.secrets["GITHUB_FILE"]),str(st.secrets["GITHUB_TOKEN"])))
-filter_fields=[('ambito','Ámbito','Todos'),('comunidad','Comunidad','Todas'),('supervisor','Supervisor','Todos'),('extensionista','Extensionista','Todos'),('tecnico','Técnico','Todos')]
+if st.sidebar.button('Actualizar datos web',key='actualizar_datos_web'):
+ cargar_datos.clear()
+try:
+ respuesta=cargar_datos(anio,mes,str(os.environ['SIMDEV_DIGITAL_KEY']),str(os.environ.get('SIMDEV_API_URL','http://127.0.0.1:8001')))
+ base=adaptar(respuesta['padron'],respuesta['valores'],ENCABEZADOS,respuesta['escala_porcentaje'])
+ d=agrupar_indicadores(base)
+ metas_id={int(r['actividad_id']):float(r['meta']) for r in respuesta['metas'] if r.get('meta') is not None}
+ metas={k:metas_id.get(v) for k,v in METAS.items()}
+except Exception:
+ st.error('No se pudo consultar SIMDEV CAMPO para el periodo seleccionado.')
+ st.stop()
+st.warning('DATOS PRELIMINARES: indicadores pendientes pueden aparecer incompletos. No utilizar como reporte oficial.')
+filter_fields=[('supervisor','Supervisor','Todos'),('tecnico','Técnico','Todos'),('comunidad','Comunidad','Todas')]
+if st.session_state.get('periodo_digital')!=(anio,mes):
+ st.session_state['periodo_digital']=(anio,mes)
+ st.session_state.pop('seleccion_desplegable_participante',None)
+ for f,_,default in filter_fields: st.session_state['filtro_'+f]=default
 
 def normalizar_nombre(s):
  return ''.join(c for c in unicodedata.normalize('NFKD',str(s).upper()) if not unicodedata.combining(c)).strip()
 
 registro=None
 with st.sidebar.expander('🔎 BUSCAR PARTICIPANTE · ACCESO PRIVADO',expanded=True):
- if not st.session_state.get('buscador_autorizado',False):
-  with st.form('form_acceso_buscador',clear_on_submit=True):
-   clave=st.text_input('Contraseña del buscador',type='password')
-   entrar=st.form_submit_button('🔓 Acceder al buscador',use_container_width=True)
-  if entrar:
-   configurada=str(st.secrets.get('BUSCADOR_PASSWORD',''))
-   if configurada and hmac.compare_digest(clave,configurada):
-    st.session_state['buscador_autorizado']=True
-    st.rerun()
-   else:
-    st.error('Contraseña incorrecta o no configurada.')
-  st.caption('Los indicadores generales permanecen disponibles sin contraseña.')
- else:
-  if st.button('🔒 Cerrar acceso privado',key='cerrar_buscador',use_container_width=True):
-   for k in ('buscador_autorizado','fila_participante_seleccionada','seleccion_desplegable_participante'):
-    st.session_state.pop(k,None)
-   st.rerun()
+ if True:
   try:
-   repo=str(st.secrets['GITHUB_REPO'])
-   archivo=str(st.secrets['GITHUB_FILE'])
-   token=str(st.secrets['GITHUB_TOKEN'])
-   base_personal=cargar_base_privada(repo,archivo,token)
+   base_personal=base
    if 'PARTICIPANTE' not in base_personal.columns:
     st.error('No se encontró la columna PARTICIPANTE en la primera hoja.')
    else:
@@ -220,7 +224,7 @@ with st.sidebar.expander('🔎 BUSCAR PARTICIPANTE · ACCESO PRIVADO',expanded=T
        valor_limpio=str(valor).strip() if pd.notna(valor) else ''
        st.session_state['filtro_'+campo]=valor_limpio if valor_limpio else ('Todas' if campo=='comunidad' else 'Todos')
   except Exception:
-   st.error('No se pudo acceder al Excel privado. Verifica el token, repositorio y archivo en Streamlit Secrets.')
+   st.error('No se pudo consultar al participante.')
 
 # El callback se ejecuta antes de reconstruir los widgets del siguiente ciclo.
 # Así se limpia también el participante sin que vuelva a aplicar sus filtros.
@@ -283,12 +287,12 @@ if registro is not None:
    if col in fila:fila[col]=str(registro.iloc[idx]) if pd.notna(registro.iloc[idx]) else ''
   fila['participantes']=1
   d=pd.DataFrame([fila],columns=d.columns)
-  st.caption("Vista individual desde el Excel privado.")
+  st.caption("Vista individual desde SIMDEV CAMPO.")
 
 if d.empty:
  st.warning('No hay registros para la combinación de filtros seleccionada.')
-st.sidebar.caption('Los nombres se consultan en el repositorio privado solo después de autenticarse.')
-st.sidebar.info('Filtro mensual no disponible: Hoja 1 contiene acumulados, no una serie mensual verificable.')
+# st.sidebar.caption('Los nombres se muestran solo después de autenticarse.')
+st.sidebar.info('Fuente: SIMDEV CAMPO · Consulta de solo lectura.')
 def total(k):return float(d.get(k+'_sum',pd.Series(dtype=float)).sum())
 def count(k):return float(d.get(k+'_count',pd.Series(dtype=float)).sum())
 def avg(k):return total(k)/count(k) if count(k) else None
@@ -367,14 +371,8 @@ def atp_top_communities():
  if d.empty:return
  a=d.groupby('comunidad')['atp_sum'].sum().sort_values(ascending=False)
  if a.empty:return
- top=a.head(5)
- fig=px.bar(x=top.values[::-1],y=top.index[::-1],orientation='h',text=top.values[::-1],color_discrete_sequence=['#e21b23'])
- fig.update_layout(height=260,margin=dict(t=10,b=20,l=8,r=30),xaxis_title='Asistencias',yaxis_title='',paper_bgcolor='rgba(0,0,0,0)',plot_bgcolor='rgba(0,0,0,0)',font=dict(size=12))
- fig.update_traces(textposition='outside',cliponaxis=False)
- st.plotly_chart(fig,width='stretch')
- if len(a)>5:
-  with st.expander(f'Ver las {len(a)-5} comunidades restantes'):
-   st.dataframe(a.iloc[5:].rename('Asistencias').reset_index().rename(columns={'comunidad':'Comunidad'}),hide_index=True,width='stretch')
+ with st.expander('Asistencias por comunidad'):
+  st.dataframe(a.rename('Asistencias').reset_index().rename(columns={'comunidad':'Comunidad'}),hide_index=True,width='stretch')
 
 def unique_field_days():
  # Un día de campo por extensionista con al menos un registro positivo.
@@ -399,10 +397,15 @@ def gauge(label,k,color,mode='sum',dec=0,advance=False,base=None,official_target
  arc="M 44 133 A 131 131 0 0 1 175 2"
  arc_extra=""
  if annual_target is not None:
-  pct=v/annual_target*100
   arc="M 44 133 A 131 131 0 0 1 306 133"
-  arc_extra=f"pathLength='100' stroke-dasharray='{min(100,max(0,pct))} 100'"
-  badge=f"<span class='devida-avance'>{pct:,.2f} %</span><span style='font:12px Arial;color:#50677c;position:absolute;bottom:5px'>Meta anual: {annual_target:,.0f}</span>"
+  if annual_target>0 and v is not None:
+   pct=v/annual_target*100
+   arc_extra=f"pathLength='100' stroke-dasharray='{min(100,max(0,pct))} 100'"
+   badge=f"<span class='devida-avance'>{pct:,.2f} %</span><span style='font:12px Arial;color:#50677c;position:absolute;bottom:5px'>Meta: {annual_target:,.0f}</span>"
+  else:
+   pct=None
+   arc_extra="pathLength='100' stroke-dasharray='0 100'"
+   badge="<span class='devida-avance'>Sin base</span>"
  # El valor queda centrado y completamente visible, incluso con miles.
  st.markdown(f"""<div class='devida-gauge-card' style='--gauge-color:{color};--gauge-pale:{pale_hex(color)}'>
    <div class='devida-gauge-title'>{escape(label.upper())}</div>
@@ -440,59 +443,74 @@ with T[0]:
  c1,c2=st.columns(2,gap='small')
  with c1:compact_card('👨‍👩‍👧‍👦 Participantes por ámbito',int(d['participantes'].sum()),'#0877c9','Total de participantes del filtro')
  with c2:compact_card('🌱 Hectáreas por ámbito',total('hectareas'),'#16a34a','Superficie asistida del filtro (ha)',2)
+ # SIMDEV_P512_COMUNALES
  st.subheader('Gestión y organización comunitaria')
- r1,r2,r3=st.columns(3,gap='small')
- with r1:
-  compact_card('COMITÉ FITOSANITARIO',total('comite_fitosanitario'),'#138c57','Registros del indicador')
-  community_breakdown('Comité fitosanitario por caserío','comite_fitosanitario_sum','#138c57')
- with r2:
-  compact_card('REUNIONES DE MOTIVACIÓN Y SOCIALIZACIÓN CON AUTORIDADES COMUNALES (ACTAS)',total('reuniones_actas'),'#0877c9','Actas registradas')
-  community_breakdown('Actas por caserío','reuniones_actas_sum','#0877c9')
- with r3:
-  compact_card('ORGANIZACIÓN DE LAS METODOLOGÍAS PARA EL SERVICIO DE EXTENSIÓN (DOCUMENTO)',total('metodologias_documento'),'#8755bc','Documentos registrados')
-  community_breakdown('Documentos por caserío','metodologias_documento_sum','#8755bc')
+ if 'comunales' not in respuesta:
+  st.warning('Actualice la conexión de actividades comunales.')
+ elif registro is not None:
+  st.caption('Actividades comunales: consulte el nivel comunidad o superior.')
+ else:
+  seleccion={campo:st.session_state.get('filtro_'+campo,default) for campo,_,default in filter_fields}
+  def coincide(ambito):
+   return all(seleccion[campo]==default or str(ambito.get(campo,'')).strip()==seleccion[campo] for campo,_,default in filter_fields)
+  comunales=[r for r in respuesta['comunales'] if any(coincide(x) for x in r['ambitos'])]
+  for actividad,titulo,color,unidad in [(99,'COMITÉS FITOSANITARIOS','#138c57','Registros'),(98,'REUNIONES DE MOTIVACIÓN Y SOCIALIZACIÓN','#0877c9','Actas'),(100,'ORGANIZACIÓN DE LAS METODOLOGÍAS','#8755bc','Documentos')]:
+   detalle={}; vistos=set()
+   for r in comunales:
+    if r['actividad_id']!=actividad: continue
+    cid=r['comunidad_id']
+    if r['origen']=='evento':
+     if cid in vistos: continue
+     vistos.add(cid)
+    detalle[r['comunidad']]=detalle.get(r['comunidad'],0)+float(r['valor'])
+   compact_card(titulo,sum(detalle.values()),color,unidad)
+   with st.expander('Ver detalle · '+unidad):
+    st.dataframe(pd.DataFrame(sorted(detalle.items()),columns=['Caserío',unidad]),hide_index=True,width='stretch')
 
 with T[1]:
  st.subheader('Capacitación y extensión agraria')
  # CTG y ECA son asistencias acumuladas, no personas únicas.
  # Solo se conservan las tarjetas superiores de parcelas y módulos; ECA/CTG ya tienen sus medidores.
  c_par,c_mod=st.columns(2,gap='small')
- with c_par:target_card('Parcelas demostrativas',total('parcela_nonempty'),625)
- with c_mod:target_card('Módulos de innovación',total('modulos_nonempty'),625)
+ with c_par:target_card('Parcelas demostrativas',total('parcela_nonempty'),metas_id.get(105,0))
+ with c_mod:target_card('Módulos de innovación',total('modulos_nonempty'),metas_id.get(108,0))
  # Metas oficiales mensuales: ECA 750 (extensionistas), CTG 1,823 (técnicos).
  # Marzo a noviembre = 9 meses programados. Porcentajes respecto a la meta global programada,
  # no metas individuales de los responsables ni recuentos de personas únicas.
  MESES_PROGRAMADOS=9
- META_ECA=750*MESES_PROGRAMADOS
- META_CTG=1823*MESES_PROGRAMADOS
+ META_ECA=metas_id.get(101,0)
+ META_CTG=metas_id.get(113,0)
  c1,c2=st.columns(2,gap='small')
  with c1:gauge('ECA · ASISTENCIAS','eca','#d7b900',dec=0,official_target=META_ECA)
  with c2:gauge('CTG · ASISTENCIAS','ctg','#0877c9',dec=0,official_target=META_CTG)
- st.caption(f'ECA (extensionistas): meta oficial programada {META_ECA:,} asistencias. CTG (técnicos): meta oficial programada {META_CTG:,} asistencias. Cada porcentaje indica la contribución del filtro seleccionado a la meta global de marzo a noviembre; no es una meta individual.')
+ # st.caption(f'ECA (extensionistas): meta oficial programada {META_ECA:,} asistencias. CTG (técnicos): meta oficial programada {META_CTG:,} asistencias. Cada porcentaje indica la contribución del filtro seleccionado a la meta global del periodo seleccionado; no es una meta individual.')
  c1,c2,c3=st.columns(3,gap='small')
  with c1:compact_card('🌱 Días de campo',unique_field_days(),'#d97706','Máximo uno por extensionista en el año')
  with c2:gauge('Módulos de innovación','modulos_nonempty','#ff006e')
  with c3:gauge('Parcelas demostrativas','parcela_nonempty','#35d71d')
- st.caption('Días de campo: número de extensionistas con al menos un registro positivo, independientemente de cuántos participantes hayan registrado. ECA y CTG: asistencias acumuladas.')
+ # st.caption('Días de campo: número de extensionistas con al menos un registro positivo, independientemente de cuántos participantes hayan registrado. ECA y CTG: asistencias acumuladas.')
 with T[2]:
  st.subheader('Asistencia técnica: crecimiento y producción')
- c1,c2=st.columns([2,1])
- with c1:atp_top_communities()
- with c2:
-  st.metric('FAMILIAS ATENDIDAS',display(float(d['participantes'].sum())))
-  st.metric('ATP',display(total('atp')))
+ c1,c2=st.columns(2,gap='small')
+ c1.metric('FAMILIAS ATENDIDAS',display(float(d['participantes'].sum())))
+ c2.metric('ATP',display(total('atp')))
+ atp_top_communities()
+ st.markdown('**CRECIMIENTO**')
+ gauge_grid([
+  ('ABONAMIENTO - CRECIMIENTO (HAS)','abonamiento','#a83b43','sum',0),
+  ('PODA FORMACIÓN - CRECIMIENTO (HAS)','poda_formacion','#00d83c','sum',0),
+  ('MIP - CRECIMIENTO (HAS)','mip_crec','#12cde4','sum',0),
+ ],cols=2,advance=True,stage_bases=True)
+ st.markdown('**PRODUCCIÓN**')
  gauge_grid([
   ('PODA MANT. (HAS)','poda_mantenimiento','#104f94','sum',2),
   ('MIP - PRODUCCIÓN (HAS)','mip_prod','#18d4e5','sum',2),
   ('APLIC. BIOFER. (HAS)','aplic_biofert','#f0001c','sum',2),
-  ('ABONAMIENTO - CRECIMIENTO (HAS)','abonamiento','#a83b43','sum',0),
-  ('PODA FORMACIÓN - CRECIMIENTO (HAS)','poda_formacion','#00d83c','sum',0),
-  ('MIP - CRECIMIENTO (HAS)','mip_crec','#12cde4','sum',0),
   ('ABON. FRUCTIFICAC. (HAS)','abon_fructificacion','#ff870a','sum',0),
   ('ABON. BOTÓN FLORAL (HAS)','abon_boton','#05c934','sum',0),
   ('ABON. FLORACIÓN (HAS)','abon_floracion','#cccccc','sum',0)
- ],cols=3,advance=True,stage_bases=True)
- st.caption('Avance (%) = hectáreas ejecutadas ÷ superficie registrada de la etapa correspondiente (crecimiento o producción) × 100. Los valores pueden superar 100 % por intervenciones repetidas; no equivalen necesariamente a cumplimiento de metas.')
+ ],cols=2,advance=True,stage_bases=True)
+ # st.caption('Avance (%) = hectáreas ejecutadas ÷ superficie registrada de la etapa correspondiente (crecimiento o producción) × 100. Los valores pueden superar 100 % por intervenciones repetidas; no equivalen necesariamente a cumplimiento de metas.')
 with T[3]:
  st.subheader('Producción de abonos orgánicos')
  gauge_grid([
@@ -501,9 +519,10 @@ with T[3]:
   ('Producción biofermentos (L)','biofermentos_producidos_l','#f2ef00','sum',0),
   ('Aplicación biofertilizantes (L)','biofertilizantes_aplicados_l','#fa0022','sum',0)
  ],cols=2,annual_targets={k:metas.get(c) for k,c in {'mant_biofermentos':'2.1.2.5.1','biofermentos_producidos_l':'2.1.2.5.2','biofertilizantes_aplicados_l':'2.1.2.5.3','compost_producido_kg':'2.1.2.5.5'}.items()} if registro is None and all(st.session_state.get('filtro_'+f,default)==default for f,_,default in filter_fields) else {})
- st.caption('Cumplimiento respecto a la meta anual zonal; porcentajes disponibles sin filtros específicos.' if metas else 'Metas anuales no disponibles en el Excel.')
+ # st.caption('Cumplimiento respecto a la meta anual zonal; porcentajes disponibles sin filtros específicos.' if metas else 'Metas no disponibles para el periodo.')
 with T[4]:
- st.subheader('Asistencia técnica: otras actividades')
+ st.subheader('Enmiendas y foliares')
+ st.markdown('**PRODUCTOS FOLIARES**')
  gauge_grid([
   ('Humato de potasio (L)','humato_l','#111111','sum',0),
   ('Sulfopotásico (L)','sulfopotasico_l','#ffff00','sum',1),
@@ -511,13 +530,14 @@ with T[4]:
   ('Fosfito de potasio (L)','fosfito_potasio_l','#ff8512','sum',0),
   ('Calcio-boro-zinc (L)','foliar_cbz_l','#04d4ef','sum',0),
   ('Foliar PK (L)','foliar_pk_l','#5720ff','sum',1)
- ],cols=3)
- st.caption('Indicadores adicionales del filtro seleccionado')
+ ],cols=2)
+ # st.caption('Indicadores adicionales del filtro seleccionado')
+ st.markdown('**ENMIENDAS Y OTRAS ACTIVIDADES**')
  gauge_grid([
    ('ACODOS AÉREOS','acodos','#32b86a','sum',0),
    ('APLICACIÓN DOLOMITA (KG)','dolomita','#8755bc','sum',0),
    ('APLICACIÓN CAL AGRÍCOLA (KG)','cal_agricola','#ed9218','sum',0)
- ],cols=3)
+ ],cols=2)
 with T[5]:
  st.subheader('Cosecha y poscosecha')
  gauge_grid([
@@ -526,8 +546,8 @@ with T[5]:
   ('Análisis físico de granos','analisis_granos','#8835a1','sum',0),
   ('Estimado de producción · promedio','estimado','#00d732','avg',0),
   ('Reporte de producción · promedio','reporte','#ff0024','avg',0)
- ],cols=3)
- st.caption('Estimado y reporte de producción: promedios de registros válidos, redondeados para la visualización.')
+ ],cols=2)
+ # st.caption('Estimado y reporte de producción: promedios de registros válidos, redondeados para la visualización.')
 with T[6]:
  st.subheader('Evaluación de plagas y frutos')
  # Valores originales: fracciones (0.019 = 1.90 %); se muestran como porcentaje.
@@ -537,7 +557,7 @@ with T[6]:
   ('MONILIASIS %','moniliasis','#69df00','pct',2),
   ('CHINCHE %','chinche','#9a7ae0','pct',2),
   ('PUDRICIÓN PARDA %','pudricion','#76232c','pct',2)
- ],cols=3)
+ ],cols=2)
  san,enf=avg('sanos'),avg('enfermos')
  if san is not None and enf is not None:
   # Source percentage columns are stored as percentages (not proportions).
@@ -546,5 +566,5 @@ with T[6]:
   fig.update_traces(textinfo='percent+label',texttemplate='%{label}: %{percent:.2%}',marker=dict(line=dict(color='white',width=3)),pull=[0,.04]);fig.update_layout(height=500,paper_bgcolor='rgba(0,0,0,0)',font=dict(size=15))
   st.plotly_chart(fig,width="stretch")
  else:st.info('No hay porcentajes de frutos válidos para esta selección.')
- st.caption('Incidencia de plagas: promedio de registros válidos × 100. Frutos sanos y enfermos: porcentajes originales utilizados para el gráfico.')
-st.divider();st.caption('Datos agregados para uso de validación. No publicar el Excel original ni información personal de productores. Verificar autorización institucional antes de difundir.')
+ # st.caption('Incidencia de plagas: promedio de registros válidos × 100. Frutos sanos y enfermos: porcentajes originales utilizados para el gráfico.')
+st.divider();st.caption('Datos agregados para uso de validación. No publicar información personal de productores. Verificar autorización institucional antes de difundir.')
