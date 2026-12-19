@@ -183,6 +183,14 @@ except Exception:
  st.error('No se pudo consultar SIMDEV CAMPO para el periodo seleccionado.')
  st.stop()
 st.warning('DATOS PRELIMINARES: indicadores pendientes pueden aparecer incompletos. No utilizar como reporte oficial.')
+with st.sidebar.expander('DESCARGAR PARA CONSULTA OFFLINE'):
+ st.caption('Descarga del periodo completo, incluidos participantes. Guarde el archivo solo en un dispositivo autorizado. Importe el JSON en SIMDEV DIGITAL Android y elimine la copia de Descargas cuando termine.')
+ if st.button('Preparar archivo offline',key='preparar_offline'):
+  from simdev_offline import paquete
+  st.session_state['offline_export']=(anio,mes,paquete(base,MAPA_INDICADORES,d,respuesta,anio,mes,metas_id))
+ export=st.session_state.get('offline_export')
+ if export and export[:2]==(anio,mes):
+  st.download_button('Descargar datos offline',export[2],file_name=f'SIMDEV_{anio}_{mes or 0:02d}.json',mime='application/json')
 filter_fields=[('supervisor','Supervisor','Todos'),('tecnico','Técnico','Todos'),('comunidad','Comunidad','Todas')]
 if st.session_state.get('periodo_digital')!=(anio,mes):
  st.session_state['periodo_digital']=(anio,mes)
