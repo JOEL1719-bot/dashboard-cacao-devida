@@ -176,26 +176,35 @@ if st.sidebar.button('Actualizar datos web',key='actualizar_datos_web'):
 # La aplicación Android solicita el paquete anual mediante un parámetro público.
 if st.query_params.get('offline_auto') == '1':
  from simdev_offline import paquete, paquete_anual
+ import gzip
+ import re
  try:
-  with st.spinner('Preparando padrón y periodos del año completo...'):
-   def obtener(m):
-    try:
-     r=cargar_datos(anio,m,str(os.environ['SIMDEV_DIGITAL_KEY']),str(os.environ.get('SIMDEV_API_URL','http://127.0.0.1:8001')))
-    except RuntimeError as exc:
-     if m is None or str(exc)!='Consulta SIMDEV no disponible (HTTP 404)': raise
-     r={'padron':[],'valores':[],'metas':[],'comunales':[],'escala_porcentaje':100}
-
-    bb=adaptar(r['padron'],r['valores'],ENCABEZADOS,r['escala_porcentaje'])
-    gg=agrupar_indicadores(bb) if not bb.empty else pd.DataFrame()
-    mm={int(x['actividad_id']):float(x['meta']) for x in r['metas'] if x.get('meta') is not None}
-    return paquete(bb,MAPA_INDICADORES,gg,r,anio,m,mm)
-   bundle=paquete_anual(anio,obtener)
-  import gzip
-  comprimido=gzip.compress(bundle,compresslevel=6)
+  clave_paquete=f'simdev_paquete_{anio}'
+  if clave_paquete not in st.session_state:
+   with st.spinner('Preparando periodos del ano completo...'):
+    def obtener(m):
+     try:
+      r=cargar_datos(anio,m,str(os.environ['SIMDEV_DIGITAL_KEY']),str(os.environ.get('SIMDEV_API_URL','http://127.0.0.1:8001')))
+     except RuntimeError as exc:
+      if m is None or str(exc)!='Consulta SIMDEV no disponible (HTTP 404)': raise
+      r={'padron':[],'valores':[],'metas':[],'comunales':[],'escala_porcentaje':100}
+     bb=adaptar(r['padron'],r['valores'],ENCABEZADOS,r['escala_porcentaje'])
+     gg=agrupar_indicadores(bb) if not bb.empty else pd.DataFrame()
+     mm={int(x['actividad_id']):float(x['meta']) for x in r['metas'] if x.get('meta') is not None}
+     return paquete(bb,MAPA_INDICADORES,gg,r,anio,m,mm)
+    bundle=paquete_anual(anio,obtener)
+    st.session_state[clave_paquete]=gzip.compress(bundle,compresslevel=6)
+    print('SIMDEV PAQUETE PREPARADO:',anio,flush=True)
+  else:
+   print('SIMDEV PAQUETE REUTILIZADO:',anio,flush=True)
+  comprimido=st.session_state[clave_paquete]
   st.download_button('Transferir base anual',comprimido,file_name=f'SIMDEV_{anio}_anual.json.gz',mime='application/gzip',key='transferir_anual',on_click='ignore')
-  st.info(f'Base preparada: {len(comprimido)/1024/1024:.2f} MB comprimidos. Esperando recepción automática de SIMDEV DIGITAL.')
- except Exception:
-  st.error('No se pudo preparar el año completo. Intente nuevamente.')
+  st.info(f'Base preparada: {len(comprimido)/1024/1024:.2f} MB comprimidos. Esperando recepcion automatica de SIMDEV DIGITAL.')
+ except Exception as exc:
+  codigo=re.search(r'HTTP ([0-9]{3})',str(exc))
+  detalle=codigo.group(0) if codigo else type(exc).__name__
+  st.error('Error de preparacion: '+detalle)
+  print('SIMDEV ERROR:',type(exc).__name__,detalle,flush=True)
  st.stop()
 try:
  respuesta=cargar_datos(anio,mes,str(os.environ['SIMDEV_DIGITAL_KEY']),str(os.environ.get('SIMDEV_API_URL','http://127.0.0.1:8001')))
