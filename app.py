@@ -198,7 +198,17 @@ if st.query_params.get('offline_auto') == '1':
   else:
    print('SIMDEV PAQUETE REUTILIZADO:',anio,flush=True)
   comprimido=st.session_state[clave_paquete]
-  st.download_button('Transferir base anual',comprimido,file_name=f'SIMDEV_{anio}_anual.json.gz',mime='application/gzip',key='transferir_anual',on_click='ignore')
+  from streamlit.runtime import get_instance
+  from html import escape
+  url_media=get_instance().media_file_mgr.add(
+   comprimido,
+   'application/gzip',
+   f'simdev-transfer-{anio}',
+   file_name=f'SIMDEV_{anio}_anual.json.gz',
+   is_for_static_download=True
+  )
+  st.markdown(f'<a href="{escape(url_media,quote=True)}" download>Transferir base anual</a>',unsafe_allow_html=True)
+  print('SIMDEV ENLACE DIRECTO GENERADO:',anio,flush=True)
   st.info(f'Base preparada: {len(comprimido)/1024/1024:.2f} MB comprimidos. Esperando recepcion automatica de SIMDEV DIGITAL.')
  except Exception as exc:
   codigo=re.search(r'HTTP ([0-9]{3})',str(exc))
