@@ -184,7 +184,21 @@ if st.query_params.get('offline_auto') == '1':
    with st.spinner('Preparando periodos del ano completo...'):
     def obtener(m):
      try:
-      r=cargar_datos(anio,m,str(os.environ['SIMDEV_DIGITAL_KEY']),str(os.environ.get('SIMDEV_API_URL','http://127.0.0.1:8001')))
+      import time
+      for intento in range(4):
+          try:
+              r=cargar_datos(anio,m,str(os.environ['SIMDEV_DIGITAL_KEY']),str(os.environ.get('SIMDEV_API_URL','http://127.0.0.1:8001')))
+              break
+          except RuntimeError as error:
+              temporal = any(
+                  f'HTTP {codigo}' in str(error)
+                  for codigo in (429, 502, 503, 504)
+              )
+              if not temporal or intento == 3:
+                  raise
+              espera = (5, 10, 20)[intento]
+              print(f'SIMDEV REINTENTO: periodo={m} espera={espera}s',flush=True)
+              time.sleep(espera)
      except RuntimeError as exc:
       if m is None or str(exc)!='Consulta SIMDEV no disponible (HTTP 404)': raise
       r={'padron':[],'valores':[],'metas':[],'comunales':[],'escala_porcentaje':100}
