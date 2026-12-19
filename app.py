@@ -193,7 +193,7 @@ def normalizar_nombre(s):
  return ''.join(c for c in unicodedata.normalize('NFKD',str(s).upper()) if not unicodedata.combining(c)).strip()
 
 registro=None
-with st.sidebar.expander('🔎 BUSCAR PARTICIPANTE · ACCESO PRIVADO',expanded=True):
+with st.sidebar.expander('🔎 BUSCAR PARTICIPANTE ·',expanded=True):
  if True:
   try:
    base_personal=base
