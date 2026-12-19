@@ -11,5 +11,17 @@ def paquete(base, mapa, agrupado, respuesta, anio, mes, metas_id):
 
 
 def paquete_anual(anio, obtener):
-    periodos=[json.loads(obtener(m)) for m in [None,*range(1,13)]]
+    import time
+    periodos = []
+    for m in [None, *range(1,13)]:
+        inicio = time.monotonic()
+        periodo = m if m is not None else 'ANUAL'
+        print(f'SIMDEV INICIO: {anio} - {periodo}', flush=True)
+        try:
+            datos = obtener(m)
+            periodos.append(json.loads(datos))
+            print(f'SIMDEV OK: {periodo} | {len(datos)/1024:.1f} KB | {time.monotonic()-inicio:.1f} s', flush=True)
+        except Exception as exc:
+            print(f'SIMDEV FALLO: {periodo} | {type(exc).__name__}', flush=True)
+            raise
     return json.dumps({'schema':'simdev-anual-2','anio':anio,'periodos':periodos},ensure_ascii=False,allow_nan=False).encode('utf-8')
