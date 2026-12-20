@@ -60,3 +60,5 @@ registrar_auth(app)
 
 from simdev_offline_auth import registrar_offline_auth
 registrar_offline_auth(app)
+from simdev_actualizador import registrar_actualizador
+registrar_actualizador(app)
