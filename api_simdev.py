@@ -57,3 +57,6 @@ registrar_sync(app)
 
 from simdev_auth_632 import registrar_auth
 registrar_auth(app)
+
+from simdev_offline_auth import registrar_offline_auth
+registrar_offline_auth(app)
