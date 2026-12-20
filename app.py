@@ -6,6 +6,10 @@ import plotly.graph_objects as go
 from html import escape
 from pathlib import Path
 st.set_page_config(page_title='DEVIDA | Actividad Cacao',page_icon='🌿',layout='wide')
+# Seguridad institucional: antes de cualquier consulta o render de datos.
+import requests
+from simdev_web_auth_637 import exigir_sesion
+exigir_sesion(st)
 st.markdown('''<style>
 .block-container{padding-top:2.1rem;max-width:1550px;padding-bottom:1.8rem}
 .stApp{background:linear-gradient(150deg,#f1f9ff 0%,#ffffff 38%,#f1fff5 100%)}
@@ -173,63 +177,6 @@ if not (os.environ.get('SIMDEV_PRUEBA_LOCAL') == '1' or os.environ.get('SIMDEV_P
  st.stop()
 if st.sidebar.button('Actualizar datos web',key='actualizar_datos_web'):
  cargar_datos.clear()
-# La aplicación Android solicita el paquete anual mediante un parámetro público.
-if st.query_params.get('offline_auto') == '1':
- from simdev_offline import paquete, paquete_anual
- import gzip
- import re
- try:
-  clave_paquete=f'simdev_paquete_{anio}'
-  if clave_paquete not in st.session_state:
-   with st.spinner('Preparando periodos del ano completo...'):
-    def obtener(m):
-     try:
-      import time
-      for intento in range(4):
-          try:
-              r=cargar_datos(anio,m,str(os.environ['SIMDEV_DIGITAL_KEY']),str(os.environ.get('SIMDEV_API_URL','http://127.0.0.1:8001')))
-              break
-          except RuntimeError as error:
-              temporal = any(
-                  f'HTTP {codigo}' in str(error)
-                  for codigo in (429, 502, 503, 504)
-              )
-              if not temporal or intento == 3:
-                  raise
-              espera = (5, 10, 20)[intento]
-              print(f'SIMDEV REINTENTO: periodo={m} espera={espera}s',flush=True)
-              time.sleep(espera)
-     except RuntimeError as exc:
-      if m is None or str(exc)!='Consulta SIMDEV no disponible (HTTP 404)': raise
-      r={'padron':[],'valores':[],'metas':[],'comunales':[],'escala_porcentaje':100}
-     bb=adaptar(r['padron'],r['valores'],ENCABEZADOS,r['escala_porcentaje'])
-     gg=agrupar_indicadores(bb) if not bb.empty else pd.DataFrame()
-     mm={int(x['actividad_id']):float(x['meta']) for x in r['metas'] if x.get('meta') is not None}
-     return paquete(bb,MAPA_INDICADORES,gg,r,anio,m,mm)
-    bundle=paquete_anual(anio,obtener)
-    st.session_state[clave_paquete]=gzip.compress(bundle,compresslevel=6)
-    print('SIMDEV PAQUETE PREPARADO:',anio,flush=True)
-  else:
-   print('SIMDEV PAQUETE REUTILIZADO:',anio,flush=True)
-  comprimido=st.session_state[clave_paquete]
-  from streamlit.runtime import get_instance
-  from html import escape
-  url_media=get_instance().media_file_mgr.add(
-   comprimido,
-   'application/gzip',
-   f'simdev-transfer-{anio}',
-   file_name=f'SIMDEV_{anio}_anual.json.gz',
-   is_for_static_download=True
-  )
-  st.markdown(f'<a href="{escape(url_media,quote=True)}" download>Transferir base anual</a>',unsafe_allow_html=True)
-  print('SIMDEV ENLACE DIRECTO GENERADO:',anio,flush=True)
-  st.info(f'Base preparada: {len(comprimido)/1024/1024:.2f} MB comprimidos. Esperando recepcion automatica de SIMDEV DIGITAL.')
- except Exception as exc:
-  codigo=re.search(r'HTTP ([0-9]{3})',str(exc))
-  detalle=codigo.group(0) if codigo else type(exc).__name__
-  st.error('Error de preparacion: '+detalle)
-  print('SIMDEV ERROR:',type(exc).__name__,detalle,flush=True)
- st.stop()
 try:
  respuesta=cargar_datos(anio,mes,str(os.environ['SIMDEV_DIGITAL_KEY']),str(os.environ.get('SIMDEV_API_URL','http://127.0.0.1:8001')))
  base=adaptar(respuesta['padron'],respuesta['valores'],ENCABEZADOS,respuesta['escala_porcentaje'])
@@ -240,14 +187,6 @@ except Exception:
  st.error('No se pudo consultar SIMDEV CAMPO para el periodo seleccionado.')
  st.stop()
 st.warning('DATOS PRELIMINARES: indicadores pendientes pueden aparecer incompletos. No utilizar como reporte oficial.')
-with st.sidebar.expander('DESCARGAR PARA CONSULTA OFFLINE'):
- st.caption('Descarga del periodo completo, incluidos participantes. Guarde el archivo solo en un dispositivo autorizado. Importe el JSON en SIMDEV DIGITAL Android y elimine la copia de Descargas cuando termine.')
- if st.button('Preparar archivo offline',key='preparar_offline'):
-  from simdev_offline import paquete
-  st.session_state['offline_export']=(anio,mes,paquete(base,MAPA_INDICADORES,d,respuesta,anio,mes,metas_id))
- export=st.session_state.get('offline_export')
- if export and export[:2]==(anio,mes):
-  st.download_button('Descargar datos offline',export[2],file_name=f'SIMDEV_{anio}_{mes or 0:02d}.json',mime='application/json')
 filter_fields=[('supervisor','Supervisor','Todos'),('tecnico','Técnico','Todos'),('comunidad','Comunidad','Todas')]
 if st.session_state.get('periodo_digital')!=(anio,mes):
  st.session_state['periodo_digital']=(anio,mes)

@@ -1,4 +1,5 @@
-import os, hmac, gzip, hashlib
+import os, gzip, hashlib
+from simdev_auth_632 import validar, error
 import pandas as pd
 from flask import request, Response
 from simdev_digital_cliente import consultar
@@ -35,13 +36,12 @@ def agrupar_indicadores(base):
 def registrar_sync(app):
  @app.get('/sync/v1/periodo')
  def sync_periodo():
-  token=os.environ.get('SIMDEV_SYNC_TOKEN','')
+  perfil,status=validar()
+  if status!=200: return error(status)
   key=os.environ.get('SIMDEV_DIGITAL_KEY','')
   url=os.environ.get('SIMDEV_API_URL','')
-  if len(token)<32 or not key or url.rstrip('/')!='https://simdev-campo-2027-api.onrender.com':
+  if not key or url.rstrip('/')!='https://simdev-campo-2027-api.onrender.com':
    return {'error':'Sin configurar'},503
-  if not hmac.compare_digest(request.headers.get('Authorization','').encode(),('Bearer '+token).encode()):
-   return {'error':'No autorizado'},401
   try:
    anio=int(request.args['anio']); mes=int(request.args['mes'])
    if not 2026<=anio<=2100 or not 0<=mes<=12: raise ValueError()

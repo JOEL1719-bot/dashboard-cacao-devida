@@ -50,19 +50,10 @@ def fetch():
 def health(): return {'status':'ok'}
 @app.get('/actualizacion')
 def update():
-    password=os.environ.get('SIMDEV_PASSWORD','')
-    token=os.environ.get('SIMDEV_ACCESS_TOKEN','')
-    if not password or not token: return {'error':'Servicio sin configurar'},503
-    if not hmac.compare_digest(request.headers.get('Authorization','').encode(),('Bearer '+token).encode()): return {'error':'No autorizado'},401
-    try:
-        public,private=fetch()
-        salt=secrets.token_bytes(16); iv=secrets.token_bytes(12)
-        key=hashlib.pbkdf2_hmac('sha256',password.encode(),salt,600000,32)
-        encrypted=b'SDV5'+salt+iv+AESGCM(key).encrypt(iv,private,None)
-        import base64
-        return Response(json.dumps({'publico':json.loads(public),'privado':base64.b64encode(encrypted).decode()}),mimetype='application/json',headers={'Cache-Control':'no-store'})
-    except Exception:
-        return {'error':'No se pudo generar la actualizacion'},503
+    return {'error':'Ruta retirada; utilice sincronizacion institucional'},410,{'Cache-Control':'no-store'}
 
 from simdev_sync_619 import registrar_sync
 registrar_sync(app)
+
+from simdev_auth_632 import registrar_auth
+registrar_auth(app)
