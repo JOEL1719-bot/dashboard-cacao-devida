@@ -1,11 +1,11 @@
 ﻿from flask import jsonify
 
 VERSION = {
-    "versionCode": 16,
-    "versionName": "1.0.15",
-    "downloadUrl": "https://github.com/JOEL1719-bot/dashboard-cacao-devida/releases/download/v1.0.15/SIMDEV_DIGITAL_V1.0.15.apk",
-    "sha256": "E7C39E1E4D361D4080119741831A00150115BF51BE6DF55C614B4C6108D4791B",
-    "size": 734888
+    "versionCode": 18,
+    "versionName": "1.0.17",
+    "downloadUrl": "https://github.com/JOEL1719-bot/dashboard-cacao-devida/releases/download/v1.0.17/SIMDEV_DIGITAL_V1.0.17.apk",
+    "sha256": "EA00CF2D30C53298FDAD18891D53DB715B4B80E75182CE00320B00F8413EB72D",
+    "size": 738984
 }
 
 def registrar_actualizador(app):
