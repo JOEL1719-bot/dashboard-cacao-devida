@@ -63,3 +63,6 @@ def update():
         return Response(json.dumps({'publico':json.loads(public),'privado':base64.b64encode(encrypted).decode()}),mimetype='application/json',headers={'Cache-Control':'no-store'})
     except Exception:
         return {'error':'No se pudo generar la actualizacion'},503
+
+from simdev_sync_619 import registrar_sync
+registrar_sync(app)
