@@ -1,10 +1,10 @@
 ﻿from flask import jsonify
 
 VERSION = {
-    "versionCode": 18,
-    "versionName": "1.0.17",
-    "downloadUrl": "https://github.com/JOEL1719-bot/dashboard-cacao-devida/releases/download/v1.0.17/SIMDEV_DIGITAL_V1.0.17.apk",
-    "sha256": "EA00CF2D30C53298FDAD18891D53DB715B4B80E75182CE00320B00F8413EB72D",
+    "versionCode": 20,
+    "versionName": "1.0.19",
+    "downloadUrl": "https://github.com/JOEL1719-bot/dashboard-cacao-devida/releases/download/v1.0.19/SIMDEV_DIGITAL_V1.0.19.apk",
+    "sha256": "58B9D572BCE6B1CA2C87D42DE8CC6883FBC305E2F93E30C6C2441C96DBDBDEB8",
     "size": 738984
 }
 
