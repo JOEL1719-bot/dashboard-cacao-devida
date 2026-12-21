@@ -183,7 +183,12 @@ try:
  d=agrupar_indicadores(base)
  metas_id={int(r['actividad_id']):float(r['meta']) for r in respuesta['metas'] if r.get('meta') is not None}
  metas={k:metas_id.get(v) for k,v in METAS.items()}
-except Exception:
+except Exception as e:
+ import traceback
+ import re
+ marcos = traceback.extract_tb(e.__traceback__)
+ detalle = re.search(r'HTTP (\d{3})', str(e))
+ print('SIMDEV_DIAGNOSTICO:', type(e).__name__, 'HTTP:', detalle.group(1) if detalle else 'N/A', 'UBICACION:', [(os.path.basename(m.filename), m.name, m.lineno) for m in marcos], flush=True)
  st.error('No se pudo consultar SIMDEV CAMPO para el periodo seleccionado.')
  st.stop()
 st.warning('DATOS PRELIMINARES: indicadores pendientes pueden aparecer incompletos. No utilizar como reporte oficial.')
